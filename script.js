@@ -1,327 +1,3 @@
-// ---------- Local data layer (no server, no Google, no Supabase) ----------------
-// Data lives in this browser's localStorage. Run resetLocalDb() in the console to start over.
-const KEY = "bayline-local-db";
-const seed = () => ({
-  customers: [
-    {
-      id: "C-001",
-      name: "Issa",
-      email: "issa.demo@sdsu.edu",
-      phone: "619-555-0101",
-    },
-    {
-      id: "C-002",
-      name: "Abshir",
-      email: "abshir.demo@sdsu.edu",
-      phone: "858-555-0102",
-    },
-    {
-      id: "C-003",
-      name: "Ibrahim",
-      email: "ibrahim.demo@sdsu.edu",
-      phone: "619-555-0103",
-    },
-    {
-      id: "C-004",
-      name: "AK",
-      email: "ak.demo@sdsu.edu",
-      phone: "858-555-0104",
-    },
-  ],
-  vehicles: [
-    {
-      id: "V-001",
-      name: "2015 Toyota Highlander",
-      customer: "C-001",
-      plate: "DEMO101",
-      mileage: 205000,
-    },
-    {
-      id: "V-002",
-      name: "2005 Honda Civic",
-      customer: "C-002",
-      plate: "DEMO102",
-      mileage: 84000,
-    },
-    {
-      id: "V-003",
-      name: "2024 Honda Civic",
-      customer: "C-003",
-      plate: "DEMO103",
-      mileage: 62000,
-    },
-    {
-      id: "V-004",
-      name: "2023 Chevrolet Corvette",
-      customer: "C-004",
-      plate: "DEMO104",
-      mileage: 0,
-    },
-  ],
-  parts: [
-    {
-      id: "P-001",
-      name: "Engine oil filter",
-      sku: "OIL-101",
-      bin: "A-01",
-      stock: 12,
-      reorder: 3,
-      price: 14.5,
-    },
-    {
-      id: "P-002",
-      name: "Front brake pads",
-      sku: "BRK-210",
-      bin: "B-02",
-      stock: 4,
-      reorder: 2,
-      price: 85,
-    },
-    {
-      id: "P-003",
-      name: "DOT 4 brake fluid",
-      sku: "FLD-401",
-      bin: "B-01",
-      stock: 1,
-      reorder: 2,
-      price: 18,
-    },
-    {
-      id: "P-004",
-      name: "Engine air filter",
-      sku: "AIR-220",
-      bin: "A-03",
-      stock: 2,
-      reorder: 3,
-      price: 24,
-    },
-  ],
-  orders: [
-    {
-      id: "WO-1001",
-      title: "Oil and filter service",
-      vehicle: "V-001",
-      status: "Queued",
-      due: "2026-10-20",
-      labor: 65,
-      notes: "Routine oil service. Check tire pressures.",
-      lines: [],
-    },
-    {
-      id: "WO-1002",
-      title: "Cold-start diagnosis",
-      vehicle: "V-002",
-      status: "In progress",
-      due: "2026-10-21",
-      labor: 150,
-      notes: "Inspect intake and record fault codes.",
-      lines: [],
-    },
-    {
-      id: "WO-1003",
-      title: "Front brake service",
-      vehicle: "V-003",
-      status: "Ready for pickup",
-      due: "2026-10-19",
-      labor: 180,
-      notes: "Road test complete.",
-      lines: [
-        { part: "P-002", name: "Front brake pads", quantity: 1, price: 85 },
-      ],
-    },
-    {
-      id: "WO-1004",
-      title: "Brake fluid service",
-      vehicle: "V-001",
-      status: "Completed",
-      due: "2026-10-16",
-      labor: 90,
-      notes: "Completed demonstration record.",
-      lines: [
-        { part: "P-003", name: "DOT 4 brake fluid", quantity: 1, price: 18 },
-      ],
-    },
-    {
-      id: "WO-1005",
-      title: "General inspection",
-      vehicle: "V-004",
-      status: "Queued",
-      due: "2026-10-24",
-      labor: 95,
-      notes: "Inspect AK demo Corvette.",
-      lines: [],
-    },
-  ],
-  activity: [
-    {
-      id: "A-001",
-      at: new Date().toISOString(),
-      text: "Local Bayline workspace created with fictional sample records.",
-    },
-  ],
-});
-
-let db;
-try {
-  db = JSON.parse(localStorage.getItem(KEY));
-} catch (e) {}
-if (!db) db = seed();
-const save = () => {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(db));
-  } catch (e) {}
-};
-const uid = (p) => p + Math.random().toString(16).slice(2, 10).toUpperCase();
-const clone = (x) =>
-  x === undefined ? undefined : JSON.parse(JSON.stringify(x));
-const find = (list, id) => {
-  const a = list.find((x) => x.id === id);
-  if (!a) throw new Error("Record not found. Refresh and try again.");
-  return a;
-};
-const text = (v, max) => {
-  v = String(v == null ? "" : v).trim();
-  if (!v || v.length > (max || 120))
-    throw new Error(
-      "Please complete all required fields using shorter values.",
-    );
-  return v;
-};
-const num = (v, int) => {
-  const n = Number(v);
-  if (
-    v === "" ||
-    !isFinite(n) ||
-    n < 0 ||
-    n > 1e6 ||
-    (int && !Number.isInteger(n))
-  )
-    throw new Error(
-      "Enter a valid nonnegative " + (int ? "whole number" : "amount") + ".",
-    );
-  return n;
-};
-
-function api(action, d) {
-  d = d || {};
-  if (action === "read") return clone(db);
-  let event = "",
-    r = d.record || {};
-  if (action === "add") {
-    if (d.kind === "customer") {
-      r = {
-        id: uid("C-"),
-        name: text(r.name),
-        email: text(r.email, 180),
-        phone: text(r.phone, 40),
-      };
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(r.email))
-        throw new Error("Enter a valid email address.");
-      db.customers.push(r);
-      event = "Added customer " + r.name;
-    } else if (d.kind === "vehicle") {
-      find(db.customers, r.customer);
-      r = {
-        id: uid("V-"),
-        customer: r.customer,
-        name: text(r.name),
-        plate: text(r.plate, 25).toUpperCase(),
-        mileage: num(r.mileage, true),
-      };
-      if (db.vehicles.some((v) => v.plate.toUpperCase() === r.plate))
-        throw new Error("A vehicle with this plate already exists.");
-      db.vehicles.push(r);
-      event = "Added vehicle " + r.name;
-    } else if (d.kind === "part") {
-      r = {
-        id: uid("P-"),
-        name: text(r.name),
-        sku: text(r.sku, 40).toUpperCase(),
-        bin: text(r.bin, 40),
-        stock: num(r.stock, true),
-        reorder: num(r.reorder, true),
-        price: num(r.price, false),
-      };
-      if (db.parts.some((p) => p.sku.toUpperCase() === r.sku))
-        throw new Error("This SKU already exists. Use Receive to add stock.");
-      db.parts.push(r);
-      event = "Added part " + r.name;
-    } else if (d.kind === "order") {
-      find(db.vehicles, r.vehicle);
-      if (
-        !/^\d{4}-\d{2}-\d{2}$/.test(String(r.due)) ||
-        !isFinite(Date.parse(r.due))
-      )
-        throw new Error("Enter a valid due date.");
-      r = {
-        id: uid("WO-"),
-        vehicle: r.vehicle,
-        title: text(r.title),
-        due: r.due,
-        labor: num(r.labor, false),
-        status: "Queued",
-        notes: String(r.notes || "").slice(0, 1500),
-        lines: [],
-      };
-      db.orders.push(r);
-      event = "Created " + r.id + " · " + r.title;
-    } else throw new Error("Unknown record type.");
-  } else if (action === "receive") {
-    const p = find(db.parts, d.id),
-      q = num(d.quantity, true);
-    if (q < 1) throw new Error("Quantity must be at least one.");
-    p.stock += q;
-    event = "Received " + q + " × " + p.name;
-  } else if (action === "reserve") {
-    const o = find(db.orders, d.id),
-      p = find(db.parts, d.part),
-      q = num(d.quantity, true);
-    if (["Completed", "Cancelled"].includes(o.status))
-      throw new Error("Closed orders cannot be changed.");
-    if (q < 1 || q > p.stock)
-      throw new Error(
-        "Not enough available stock. Refresh inventory and try again.",
-      );
-    if (o.lines.length >= 40)
-      throw new Error("Maximum 40 reservation lines per order.");
-    o.lines.push({ part: p.id, name: p.name, quantity: q, price: p.price });
-    p.stock -= q;
-    event = "Reserved " + q + " × " + p.name + " for " + o.id;
-  } else if (action === "status") {
-    const o = find(db.orders, d.id);
-    if (["Completed", "Cancelled"].includes(o.status))
-      throw new Error("Closed orders cannot be changed.");
-    if (
-      ![
-        "Queued",
-        "In progress",
-        "Ready for pickup",
-        "Completed",
-        "Cancelled",
-      ].includes(d.status)
-    )
-      throw new Error("Invalid status.");
-    if (d.status === "Cancelled")
-      (o.lines || []).forEach((l) => {
-        find(db.parts, l.part).stock += l.quantity;
-      });
-    o.status = d.status;
-    event = o.id + " moved to " + d.status;
-  } else throw new Error("Unknown operation.");
-  db.activity.push({
-    id: uid("A-"),
-    at: new Date().toISOString(),
-    text: event,
-  });
-  save();
-  return clone(db);
-}
-window.resetLocalDb = () => {
-  localStorage.removeItem(KEY);
-  location.reload();
-};
-// -----------------------------------------------------------------------------
-
 // Show any JS error on the page instead of silently staying on "Loading…"
 window.addEventListener("error", (e) => {
   const m = document.getElementById("message");
@@ -345,10 +21,14 @@ let state,
 const pages = [
   "Overview",
   "Work orders",
+  "Fulfillment",
+  "Messages",
   "Customers",
   "Vehicles",
   "Parts & inventory",
   "Reports",
+  "Scheduling",
+  "Team",
   "Blog",
   "Field guide",
 ];
@@ -375,47 +55,33 @@ function notify(t, bad = false) {
   $("message").className = bad ? "error" : "good";
   $("message").textContent = t;
 }
-function call(action, data, done) {
-  if (busy) return;
-  busy = true;
-  const buttons = [...document.querySelectorAll("button")];
-  buttons.forEach((b) => (b.disabled = true));
-  const finish = () => {
-    busy = false;
-    buttons.forEach((b) => (b.disabled = false));
-  };
-  setTimeout(() => {
-    try {
-      const s = api(action, clone(data || {}));
-      state = s;
-      finish();
-      $("connection").textContent = "● Local data";
-      render();
-      if (done) done();
-    } catch (e) {
-      finish();
-      render();
-      const message = e && e.message ? e.message : String(e);
-      notify(message, true);
-      if ($("modal").open) {
-        const body = $("modalBody");
-        let error = body.querySelector(".call-error");
-        if (!error) {
-          error = document.createElement("p");
-          error.className = "error call-error";
-          error.setAttribute("role", "alert");
-          body.prepend(error);
-        }
-        error.textContent = message;
-      }
-    }
-  }, 150);
+async function request(path, data) {
+ const response = await fetch('/api/'+path, data===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+ const result=await response.json();
+ if(!response.ok) { if(response.status===401) { state=null; resetSessionUI(); await boot(); } throw new Error(result.error || 'Request failed.'); }
+ return result;
+}
+async function call(action, data, done) {
+ if(busy)return;busy=true;
+ try { state=await request(action==='read'?'state':'action',action==='read'?undefined:{action,data:data||{}}); reportData=null; render();if(done)done(); }
+ catch(e) {
+  notify(e.message,true);
+  if($('modal').open) {
+   const body=$('modalBody'), container=body.querySelector('.repair-tab-content') || body;
+   let error=body.querySelector('.call-error');
+   if(!error){error=document.createElement('p');error.className='error call-error';error.setAttribute('role','alert');container.prepend(error);}
+   error.textContent=e.message;error.scrollIntoView?.({block:'nearest'});
+  }
+ }
+ finally {busy=false;}
 }
 function go(p) {
+  if ($("modal").open) closeModal();
   page = p;
   query = "";
   $("message").textContent = "";
   render();
+  if (p === 'Messages' && selectedThread && unreadFor(selectedThread)) call('readThread', {id:selectedThread});
 }
 function customer(id) {
   return state.customers.find((c) => c.id === id) || { name: "Unknown" };
@@ -519,7 +185,7 @@ const blogPosts = [
     name: "Ibrahim Ali",
     photo: "images/image3.png",
     title: "Planning the SQL Database for Phase 2",
-    text: "The task I have chosen to take on in Bayline is the creation of the SQL database, whereas other members of the team are going to work on creating the beta app. What I have to do here is figure out how to structure and relate the customer, vehicle, work order, and parts. Currently, our site runs on Google Sheets, and the SQL database is under construction. This task will be mine during Phase 2, and I will do my best to make sure that the database works properly given all the features we have already tested. I like this project since relations between records are important.",
+    text: "The task I have chosen to take on in Bayline is the creation of the SQL database, whereas other members of the team are going to work on creating the beta app. What I have to do here is figure out how to structure and relate the customer, vehicle, work order, and parts. The Phase 1 prototype stored data in the browser. Phase 2 now uses a relational SQL database. This task will be mine during Phase 2, and I will do my best to make sure that the database works properly given all the features we have already tested. I like this project since relations between records are important.",
   },
   {
     name: "Issa Alwazir",
@@ -531,16 +197,22 @@ const blogPosts = [
 
 function render() {
   if (!state) return;
+  document.body?.classList.add('signed-in');
+  if (!allowedPage(page)) page="Overview";
+  $("pageLabel").textContent=page==='Work orders'&&state.user.role==='customer'?'My repairs':page;
+  $("account").innerHTML='<span class="avatar">'+esc(initials(state.user.name))+'</span><span class="account-name">'+esc(state.user.name)+'<small>'+esc(roleName(state.user.role))+'</small></span><button class="signout" onclick="logout()" title="Sign out">'+icon('logout')+'</button>';
+  if(state.demo) $('account').innerHTML='<span class="avatar">'+esc(initials(state.user.name))+'</span><span class="account-name">'+esc(state.user.name)+'<small>'+esc(roleName(state.user.role))+' · Local demo</small></span>';
+  $("connection").textContent="● Connected";
   $("nav").innerHTML = pages
-    .filter((p) => p !== "Blog")
+    .filter((p) => p !== "Blog" && allowedPage(p))
     .map(
       (p) =>
         '<button class="' +
         (page === p ? "on" : "") +
-        '" onclick="go(&quot;' +
+        '" aria-label="' + p + '" onclick="go(&quot;' +
         p +
         '&quot;)">' +
-        p +
+        icon(navIcons[p] || 'grid') + '<span>' + (p==='Work orders'&&state.user.role==='customer'?'My repairs':p) + (p==='Messages'&&unreadCount()?'<b class="unread-count">'+unreadCount()+'</b>':'') + '</span>' +
         "</button>",
     )
     .join("");
@@ -549,51 +221,6 @@ function render() {
     '<p class="sub">NORTH PARK GARAGE / DEMO WORKSPACE</p><h1>' +
     esc(page) +
     "</h1>";
-  if (page === "Overview") {
-    let active = state.orders.filter((o) => !closed(o));
-    h =
-      '<p class="sub">LET’S MAKE TODAY A GOOD ONE</p><h1>Your garage, at a glance.</h1><p class="sub">Every job, every part and what’s next.</p><div class="hero"><h2>Less paperwork.<br>More road ahead.</h2><p>' +
-      active.length +
-      ' jobs in the works. One place to keep them moving.</p><button onclick="openForm(&quot;order&quot;)">+ New work order</button></div><div class="cards">' +
-      [
-        ["Active jobs", active.length],
-        [
-          "Ready for pickup",
-          state.orders.filter((o) => o.status === "Ready for pickup").length,
-        ],
-        [
-          "Low-stock parts",
-          state.parts.filter((p) => p.stock <= p.reorder).length,
-        ],
-        [
-          "Completed value",
-          money(
-            state.orders
-              .filter((o) => o.status === "Completed")
-              .reduce((a, o) => a + total(o), 0),
-          ),
-        ],
-      ]
-        .map(
-          (a) =>
-            '<div class="card">' + a[0] + "<strong>" + a[1] + "</strong></div>",
-        )
-        .join("") +
-      "</div><h2>On the workbench</h2>" +
-      table(
-        ["Job / vehicle", "Customer", "Status", "Due", "Estimate", ""],
-        orderRows(active.sort((a, b) => a.due.localeCompare(b.due))),
-      );
-  }
-  if (page === "Work orders") {
-    h +=
-      '<p class="sub">Move every repair from check-in to completion.</p>' +
-      toolbar("New work order", "order") +
-      table(
-        ["Job / vehicle", "Customer", "Status", "Due", "Estimate", ""],
-        orderRows(filter(state.orders)),
-      );
-  }
   if (page === "Customers") {
     h +=
       '<p class="sub">The people behind every vehicle.</p>' +
@@ -669,70 +296,9 @@ function render() {
         ),
       );
   }
-  if (page === "Reports") {
-    let complete = state.orders.filter((o) => o.status === "Completed");
-    h +=
-      '<p class="sub">Calculated from the current shared records.</p><div class="toolbar"><button onclick="exportCsv()">Export work orders CSV</button><button class="alt" onclick="call(&quot;read&quot;)">Refresh data</button></div><div class="cards">' +
-      [
-        ["Completed orders", complete.length],
-        ["Completed value", money(complete.reduce((a, o) => a + total(o), 0))],
-        [
-          "Labor value",
-          money(complete.reduce((a, o) => a + Number(o.labor), 0)),
-        ],
-        [
-          "Reserved parts value",
-          money(
-            state.orders
-              .filter((o) => !closed(o))
-              .reduce(
-                (a, o) =>
-                  a +
-                  (o.lines || []).reduce((b, l) => b + l.price * l.quantity, 0),
-                0,
-              ),
-          ),
-        ],
-      ]
-        .map(
-          (a) =>
-            '<div class="card">' + a[0] + "<strong>" + a[1] + "</strong></div>",
-        )
-        .join("") +
-      "</div><h2>Work by status</h2>" +
-      table(
-        ["Status", "Orders", "Order value"],
-        [
-          "Queued",
-          "In progress",
-          "Ready for pickup",
-          "Completed",
-          "Cancelled",
-        ].map((s) => {
-          let a = state.orders.filter((o) => o.status === s);
-          return (
-            "<tr><td>" +
-            tag(s) +
-            "</td><td>" +
-            a.length +
-            "</td><td>" +
-            money(a.reduce((t, o) => t + total(o), 0)) +
-            "</td></tr>"
-          );
-        }),
-      ) +
-      "<h2>Recent activity</h2>" +
-      table(
-        ["Time", "Event"],
-        state.activity
-          .slice(-15)
-          .reverse()
-          .map(
-            (a) =>
-              "<tr><td>" + esc(a.at) + "</td><td>" + esc(a.text) + "</td></tr>",
-          ),
-      );
-  }
+  if (page === "Reports") h += reportsView();
+  if (page === "Scheduling") h += scheduleView();
+  if (page === "Team") h += teamView();
   if (page === "Blog") {
     h =
       '<div class="blog-hero"><h1>Blog</h1></div><div class="blog-list">' +
@@ -773,13 +339,22 @@ function render() {
   }
   if (page === "Field guide") {
     h +=
-      '<div class="split"><div class="card"><h2>Start a repair</h2><p>1. Add the customer, then add their vehicle.</p><p>2. Create a work order with a due date, description and labor amount.</p><p>3. Open the job and reserve available parts.</p><p>4. Move the job to In progress, Ready for pickup, then Completed.</p></div><div class="card"><h2>Inventory and records</h2><p>Reservations reduce available stock immediately. Cancelling an open job returns its reserved parts. Completed jobs keep their recorded prices and cannot be changed.</p><p>Use Receive to add stock and Export CSV to download records. Refresh loads changes made by other visitors.</p></div></div><div class="card" style="margin-top:20px"><h2>About this version</h2><p>Bayline is a static web app built with HTML, CSS and JavaScript</p></div>';
+      '<div class="split"><div class="card"><h2>Start a repair</h2><p>1. Add the customer, then add their vehicle.</p><p>2. Create a work order with a due date, description and labor amount.</p><p>3. Open the job and reserve available parts.</p><p>4. Move the job to In progress, Ready for pickup, then Completed.</p></div><div class="card"><h2>Inventory and records</h2><p>Reservations reduce available stock immediately. Cancelling an open job returns its reserved parts. Completed jobs keep their recorded prices and cannot be changed.</p><p>Use Receive to add stock and Export CSV to download records. Refresh loads changes made by your team.</p></div></div><div class="card" style="margin-top:20px"><h2>About this version</h2><p>Bayline uses a shared SQLite database and a Node.js server. Owners manage team accounts; advisors manage bookings and repairs; technicians reserve parts, progress repairs, and update their own appointments. Reports use completion dates in UTC. Scheduling displays your browser’s local time.</p></div>';
   }
+  if (page === 'Overview') h = dashboardView();
+  if (page === 'Work orders') h = ordersWorkspace();
+  if (page === 'Fulfillment') h = fulfillmentView();
+  if (page === 'Messages') h = messagesView();
+  if (page === 'Field guide') h = guideView();
+  if (page === 'Vehicles' && state.user.role === 'customer') h = portalVehicles();
+  if(state.demo) h='<div class="demo-banner"><div><b>'+esc(state.user.role==='owner'?'Garage owner preview':'Customer preview')+'</b><span>Shared demo workshop · Changes appear in both previews.</span></div><div><button class="text-button" onclick="call(\'read\')">Refresh data</button><a href="'+esc(state.demo.otherUrl)+'" target="_blank" rel="noopener">Open '+(state.user.role==='owner'?'customer':'owner')+' view '+icon('arrow')+'</a></div></div>'+h;
   $("view").innerHTML = h;
+  if(state.user.role==="technician") { document.querySelectorAll('[onclick^="openForm"],[onclick^="receive"]').forEach(el=>el.remove()); }
 }
 function show(html) {
+  $("modal").classList?.remove('wide-dialog');
   $("modalBody").innerHTML = html;
-  $("modal").showModal();
+  if (!$("modal").open) $("modal").showModal();
 }
 function closeModal() {
   $("modal").close();
@@ -816,6 +391,7 @@ function opts(a, fn) {
     .join("");
 }
 function openForm(kind) {
+  if (kind === 'order') return orderIntake();
   let fields = "";
   if (kind === "customer")
     fields =
@@ -853,7 +429,10 @@ function openForm(kind) {
       field("Job description", "title") +
       field("Due date", "due", "date", new Date().toISOString().slice(0, 10)) +
       field("Labor amount ($)", "labor", "number", 0, 'min="0" step="0.01"') +
+      optionalSelect('Assigned mechanic', 'technician', '<option value="">Assign later</option>'+opts(state.users.filter(u=>u.role==='technician'&&u.active),u=>u.name)) +
+      select('Priority','priority','<option>Normal</option><option>High</option><option>Urgent</option>') +
       '<label>Notes<textarea name="notes" maxlength="1500"></textarea></label>';
+    fields = '<label>Start from a service template<select onchange="applyServiceTemplate(this.value)"><option value="">Custom service</option>'+serviceTemplates.map((s,i)=>'<option value="'+i+'">'+esc(s.title)+' · labor '+money(s.labor)+'</option>').join('')+'</select></label>' + fields;
   }
   show(
     "<h2>" +
@@ -882,79 +461,6 @@ function submitForm(e, kind) {
     }
     notify("Record saved.");
   });
-}
-function detail(id) {
-  let o = state.orders.find((o) => o.id === id);
-  show(
-    "<h2>" +
-      esc(o.title) +
-      "</h2><p>" +
-      esc(vehicle(o.vehicle).name) +
-      " · " +
-      esc(customer(vehicle(o.vehicle).customer).name) +
-      "</p>" +
-      tag(o.status) +
-      '<div class="detail">Due: ' +
-      esc(o.due) +
-      "<br>Labor: " +
-      money(o.labor) +
-      "<br><b>Total: " +
-      money(total(o)) +
-      "</b><p>" +
-      esc(o.notes || "No notes.") +
-      "</p></div><h3>Reserved parts</h3>" +
-      ((o.lines || [])
-        .map(
-          (l) =>
-            "<p>" +
-            esc(l.name) +
-            " × " +
-            l.quantity +
-            " — " +
-            money(l.price * l.quantity) +
-            "</p>",
-        )
-        .join("") || "<p>No parts reserved.</p>") +
-      (!closed(o)
-        ? '<form onsubmit="reserve(event,&quot;' +
-          id +
-          '&quot;)">' +
-          select(
-            "Reserve a part",
-            "part",
-            opts(
-              state.parts.filter((p) => p.stock > 0),
-              (p) => p.name + " (" + p.stock + " available)",
-            ),
-          ) +
-          field("Quantity", "quantity", "number", 1, 'min="1" step="1"') +
-          '<button>Reserve parts</button></form><hr><form onsubmit="updateOrderStatus(event,&quot;' +
-          id +
-          '&quot;)">' +
-          select(
-            "Move job to",
-            "status",
-            [
-              "Queued",
-              "In progress",
-              "Ready for pickup",
-              "Completed",
-              "Cancelled",
-            ]
-              .map(
-                (s) =>
-                  "<option " +
-                  (s === o.status ? "selected" : "") +
-                  ">" +
-                  s +
-                  "</option>",
-              )
-              .join(""),
-          ) +
-          "<button>Update status</button></form>"
-        : "<p>This job is closed. Pricing history is preserved.</p>") +
-      '<div class="actions"><button class="alt" onclick="closeModal()">Close</button></div>',
-  );
 }
 function reserve(e, id) {
   e.preventDefault();
@@ -1063,4 +569,69 @@ function exportCsv() {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
-call("read");
+let needsSetup = false;
+let reportData = null;
+const reportRange = {from: '2026-01-01', to: new Date().toISOString().slice(0,10)};
+let scheduleDate = localDate(new Date());
+let scheduleTech = '';
+function localDate(d) { return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+function allowedPage(p) {
+ if(state.user.role==='customer')return ['Overview','Work orders','Messages','Vehicles','Scheduling','Field guide'].includes(p);
+ return p==='Team'?state.user.role==='owner':p==='Reports'?staffManager():true;
+}
+async function boot() {
+ try {
+  const auth=await request('auth');needsSetup=auth.needsSetup;
+  if(auth.user) return call('read');
+  document.body?.classList.remove('signed-in');
+  $('nav').innerHTML='';$('account').innerHTML='';$('connection').textContent='Sign in required';
+  $('view').innerHTML=`<div class="auth-layout"><section class="auth-story"><a class="brand" href="/"><span class="brand-mark">b.</span><span>Bayline<small>GARAGE MANAGEMENT</small></span></a><span class="eyebrow">A LITTLE ORDER. A LOT OF POSSIBILITY.</span><h1>Great service.<br>From the garage<br>to the open road.</h1><p>One connected place for your repairs, your team, and the people who trust you with their vehicles.</p><div class="auth-story-art">${icon('car')}<span>YOUR NEXT MILE STARTS HERE</span></div></section><section class="auth card"><p class="eyebrow">${needsSetup?'YOUR WORKSHOP STARTS HERE':'WELCOME TO YOUR WORKSPACE'}</p><h2>${needsSetup?'Set up your garage.':'A good day starts here.'}</h2><p>${needsSetup?'Create your owner account, then bring your team and customers on board.':'Sign in to manage service or follow your vehicle’s repair.'}</p><form onsubmit="signIn(event)">${needsSetup?field('Full name','name'):''}${field('Email address','email','email','','autocomplete="username"')}${field('Password','password','password','','minlength="12" maxlength="128" autocomplete="'+(needsSetup?'new-password':'current-password')+'"')}<p class="fine-print">${needsSetup?'Use 12–128 characters.':'Need an account? Ask your garage owner to create one for you.'}</p><button>${needsSetup?'Create owner account':'Sign in to Bayline'} ${icon('arrow')}</button></form><div class="auth-note">${icon('check')}A shared workshop. A personal account.</div></section></div>`;
+ } catch(e) {notify('Cannot connect to Bayline. Start the Node server and reload. '+e.message,true);}
+}
+async function signIn(e) {
+ e.preventDefault();if(busy)return;busy=true;
+ try {await request(needsSetup?'setup':'login',Object.fromEntries(new FormData(e.target)));$('message').textContent='';busy=false;await boot();}
+ catch(err){notify(err.message,true);}finally{busy=false;}
+}
+async function logout() {try{await request('logout',{});state=null;resetSessionUI();reportData=null;page='Overview';$('message').textContent='';await boot();}catch(e){notify(e.message,true);}}
+function teamView() {
+ return '<p class="sub">Give each team member their own account and role.</p><div class="toolbar"><button onclick="userForm()">+ Add team member</button></div>'+table(['Name','Email','Role','Status',''],state.users.map(u=>`<tr><td>${esc(u.name)}</td><td>${esc(u.email)}</td><td>${esc(u.role)}</td><td>${u.active?'Active':'Inactive'}</td><td>${u.id===state.user.id?'You':`<button class="alt rowbtn" onclick="call('userStatus',{id:'${u.id}'})">${u.active?'Deactivate':'Activate'}</button>`}</td></tr>`))+'<div class="card role-guide"><h2>Access by role</h2><p>Owner: all features and team management.</p><p>Service advisor: customers, vehicles, inventory, work orders, reports, and appointments.</p><p>Technician: view garage records, reserve parts, progress work orders, and check in or complete their own appointments.</p></div>';
+}
+function userForm() {
+ show(`<p class="eyebrow">PEOPLE / ACCESS</p><h2>Add a workspace account</h2><p class="sub">Give staff their own access, or connect a customer to their personal service portal.</p><form onsubmit="saveUser(event)">${field('Full name','name')}${field('Email','email','email')}${select('Account role','role','<option value="advisor">Service advisor</option><option value="technician">Mechanic</option><option value="customer">Customer portal</option><option value="owner">Owner</option>')}<label>Customer record (required for customer portal)<select name="customer_id"><option value="">Not a customer account</option>${opts(state.customers,c=>c.name+' · '+c.email)}</select></label>${field('Initial password (12–128 characters)','password','password','','minlength="12" maxlength="128" autocomplete="new-password"')}<div class="actions"><button type="button" class="alt" onclick="closeModal()">Cancel</button><button>Create account</button></div></form>`);
+}
+function saveUser(e){e.preventDefault();call('user',{record:Object.fromEntries(new FormData(e.target))},()=>{closeModal();notify('Workspace account created.');});}
+function scheduleView() {
+ const techs=state.users.filter(u=>u.role==='technician'&&u.active);
+ const list=state.appointments.filter(a=>localDate(new Date(a.start))===scheduleDate&&(!scheduleTech||a.technician===scheduleTech));
+ const canManage=staffManager();
+ return `<p class="sub">Book service, assign technicians, and keep the day moving. Times shown in ${esc(Intl.DateTimeFormat().resolvedOptions().timeZone)}.</p><div class="toolbar"><label>Day<input type="date" value="${esc(scheduleDate)}" onchange="scheduleDate=this.value;render()"></label><label>Technician<select onchange="scheduleTech=this.value;render()"><option value="">All technicians</option>${techs.map(u=>`<option value="${u.id}" ${scheduleTech===u.id?'selected':''}>${esc(u.name)}</option>`).join('')}</select></label>${canManage?'<button onclick="appointmentForm()">+ Book appointment</button>':''}<button class="alt" onclick="call('read')">Refresh</button></div><div class="cards"><div class="card">Appointments<strong>${list.length}</strong></div><div class="card">Active technicians<strong>${techs.length}</strong></div><div class="card">Scheduled hours<strong>${(list.filter(a=>a.status!=='Cancelled').reduce((n,a)=>n+(new Date(a.end)-new Date(a.start))/3600000,0)).toFixed(1)}</strong></div></div><h2>Daily schedule</h2>`+
+ table(['Time','Service / vehicle','Technician','Status','Actions'],list.map(a=>{
+  const open=!['Completed','Cancelled'].includes(a.status),mine=canManage||a.technician===state.user.id;
+  return `<tr><td>${esc(new Date(a.start).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}))} – ${esc(new Date(a.end).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}))}</td><td><b>${esc(a.title)}</b><small>${esc(vehicle(a.vehicle).name)} · ${esc(customer(vehicle(a.vehicle).customer).name)}</small>${a.notes?`<small>${esc(a.notes)}</small>`:''}</td><td>${esc(state.users.find(u=>u.id===a.technician)?.name)}</td><td>${tag(a.status)}</td><td>${open&&canManage?`<button class="rowbtn alt" onclick="appointmentForm('${a.id}')">Reschedule</button> `:''}${open&&mine?['Checked in','Completed',...(canManage?['Cancelled']:[])].filter(s=>s!==a.status).map(s=>`<button class="rowbtn alt" onclick="call('appointmentStatus',{id:'${a.id}',status:'${s}'})">${s==='Cancelled'?'Cancel':s==='Checked in'?'Check in':'Complete'}</button>`).join(' '):''}</td></tr>`;
+ }));
+}
+function appointmentForm(id) {
+ const techs=state.users.filter(u=>u.role==='technician'&&u.active);
+ if(!techs.length)return notify('Add an active technician in Team before booking.',true);
+ if(!state.vehicles.length)return notify('Add a customer and vehicle before booking.',true);
+ const a=state.appointments.find(a=>a.id===id);
+ const localInput=s=>{const d=new Date(s);return localDate(d)+'T'+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');};
+ show(`<h2>${a?'Reschedule':'Book'} appointment</h2><form onsubmit="saveAppointment(event,'${id||''}')">${select('Vehicle','vehicle',opts(state.vehicles,v=>v.name+' — '+customer(v.customer).name))}${select('Technician','technician',opts(techs,u=>u.name))}${field('Service','title','text',a?.title||'')}${field('Start','start','datetime-local',a?localInput(a.start):scheduleDate+'T09:00')}${field('End (up to eight hours)','end','datetime-local',a?localInput(a.end):scheduleDate+'T10:00')}<label>Notes<textarea name="notes" maxlength="1500">${esc(a?.notes||'')}</textarea></label><div class="actions"><button type="button" class="alt" onclick="closeModal()">Cancel</button><button>Save appointment</button></div></form>`);
+ if(a) {const f=$('modalBody').querySelector('form');f.elements.vehicle.value=a.vehicle;f.elements.technician.value=a.technician;}
+}
+function saveAppointment(e,id){e.preventDefault();const r=Object.fromEntries(new FormData(e.target));r.start=new Date(r.start).toISOString();r.end=new Date(r.end).toISOString();call('appointment',{id,record:r},()=>{closeModal();scheduleDate=localDate(new Date(r.start));render();notify('Appointment saved.');});}
+function reportsView() {
+ let h=`<p class="sub">Completed work by completion date (UTC). Pipeline and stock show the current garage.</p><form class="toolbar" onsubmit="loadReports(event)"><label>From<input name="from" type="date" value="${esc(reportRange.from)}" required></label><label>Through<input name="to" type="date" value="${esc(reportRange.to)}" required></label><button>Run report</button>${reportData?'<button type="button" class="alt" onclick="exportReport()">Export report CSV</button>':''}</form>`;
+ if(!reportData)return h+'<div class="empty card">Choose a date range and run your report.</div>';
+ const r=reportData,s=r.summary,max=Math.max(1,...r.monthly.map(m=>m.revenue));
+ h+='<div class="cards">'+[['Completed revenue',money(s.revenue)],['Completed orders',s.count],['Average order',money(s.average)],['Parts / labor',money(s.parts)+' / '+money(s.labor)]].map(([l,v])=>`<div class="card">${l}<strong>${v}</strong></div>`).join('')+'</div><h2>Monthly revenue</h2><div class="card">'+(r.monthly.map(m=>`<div class="chart-row"><span>${esc(m.month)}</span><meter min="0" max="${max}" value="${m.revenue}" aria-label="Revenue for ${esc(m.month)}"></meter><b>${money(m.revenue)}</b></div>`).join('')||'<p>No completed orders in this period.</p>')+'</div><div class="split"><div><h2>Top customers</h2>'+table(['Customer','Jobs','Revenue'],r.customers.map(c=>`<tr><td>${esc(c.name)}</td><td>${c.count}</td><td>${money(c.revenue)}</td></tr>`))+'</div><div><h2>Current work pipeline</h2>'+table(['Status','Jobs','Value'],r.pipeline.map(p=>`<tr><td>${tag(p.status)}</td><td>${p.count}</td><td>${money(p.value)}</td></tr>`))+'</div></div><h2>Inventory to reorder</h2>'+table(['Part','Available','Reorder level','Suggested units'],r.lowStock.map(p=>`<tr><td>${esc(p.name)}</td><td>${p.stock}</td><td>${p.reorder}</td><td>${p.suggested}</td></tr>`))+'<h2>Completed orders in this period</h2>'+table(['Job','Completed (UTC)','Labor','Parts','Total'],r.orders.map(o=>`<tr><td>${esc(o.title)}</td><td>${esc(o.completed_at.slice(0,10))}</td><td>${money(o.labor)}</td><td>${money(o.parts_value)}</td><td>${money(o.total)}</td></tr>`));
+ return h;
+}
+async function loadReports(e){e.preventDefault();const range=Object.fromEntries(new FormData(e.target));try{const result=await request('reports?'+new URLSearchParams(range));Object.assign(reportRange,range);reportData=result;render();notify('Report updated.');}catch(err){notify(err.message,true);}}
+function exportReport(){
+ const rows=[['Completed work report (UTC)',reportRange.from,reportRange.to],['ID','Service','Completed','Labor','Parts','Total'],...reportData.orders.map(o=>[o.id,o.title,o.completed_at,o.labor,o.parts_value,o.total]),[],['Summary','Value'],['Revenue',reportData.summary.revenue],['Completed orders',reportData.summary.count],['Average order',reportData.summary.average]];
+ const csv=rows.map(r=>r.map(v=>'"'+String(v).replace(/^[\s]*[=+@-]/,"'$&").replace(/"/g,'""')+'"').join(',')).join('\r\n');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download=`Bayline-report-${reportRange.from}-${reportRange.to}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+boot();
