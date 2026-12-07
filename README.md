@@ -76,7 +76,7 @@ Dates are stored as UTC timestamps; appointment inputs and the daily view use th
 5. Mark the repair ready for pickup. After collection, an owner/advisor enters handoff notes and confirms vehicle collected. The order closes and contributes to completion-date reporting.
 6. Open **Service summary → Print / save as PDF** for a printable record. It is not a payment receipt or tax invoice.
 
-Conversations are saved per repair, and remain accessible after completion or cancellation. Messages are visible to the linked customer, current assigned mechanic, and service management. Reassigning a mechanic transfers conversation access to the new assignee. Mechanics without the assignment and unrelated customers cannot retrieve or post to the thread. Use **Refresh messages** to check for new replies; garage-to-customer messages also make a best-effort free SMS notification when configured. Unsent drafts stay only in memory until sent or signed out.
+Conversations are saved per repair, and remain accessible after completion or cancellation. Messages are visible to the linked customer, current assigned mechanic, and service management. Reassigning a mechanic transfers conversation access to the new assignee. Mechanics without the assignment and unrelated customers cannot retrieve or post to the thread. Use **Refresh messages** to check for new replies; messages stay inside Bayline. Customer phone numbers are available to staff for manual contact. Unsent drafts stay only in memory until sent or signed out.
 
 Account management prevents disabling a mechanic while they have open repairs or active appointments. Reassign or cancel these first. Existing historical sample jobs retain their original statuses; new progression checks apply when a job is changed.
 
@@ -121,9 +121,9 @@ erDiagram
 
 The normalized model follows third normal form for the recorded facts: vehicle ownership is stored on vehicles, customer contact information on customers, and technician identity on users. The application does not duplicate customer names on every repair or appointment.
 
-## Free SMS notifications
+## Customer phone numbers
 
-When garage staff send a work-order message, Bayline makes a best-effort SMS notification to the customer's stored phone number. For a genuinely free setup, pair an Android phone with its SIM to Textbee, create an API key, and start Bayline with `TEXTBEE_API_KEY=...`; Textbee's free plan uses the phone as the gateway and has a 300-message monthly / 50-message daily limit. Without that key, Bayline falls back to Textbelt's limited free route, which may be unavailable in some countries. Set `SMS_ENABLED=false` to disable notifications and `BAYLINE_PUBLIC_URL` to replace the login URL included in the text. Real customers need a publicly reachable URL; `localhost` only works on the computer running Bayline.
+Customer phone numbers are saved on customer records and remain available under **Customers** and **Work orders → Overview → Customer phone** for garage staff. Valid phone numbers are clickable to open the device's calling app. Conversations are stored inside Bayline; sending a message does not contact an external notification provider.
 
 Example aggregate query used for reporting:
 
@@ -158,7 +158,7 @@ The existing Netlify URL serves the earlier static prototype. This version requi
 
 ### Easiest GitHub deployment
 
-Railway can deploy this repository directly from GitHub. Create a project from the `main` branch, let Railway use the included `Dockerfile`, and enable automatic deploys. Add a persistent volume mounted at `/data`; the container already uses `/data/bayline.sqlite` for the database. Railway provides the `PORT` value automatically, while the Dockerfile binds the server to `0.0.0.0`. Add `TEXTBEE_API_KEY` only if SMS notifications are configured.
+Railway can deploy this repository directly from GitHub. Create a project from the `main` branch, let Railway use the included `Dockerfile`, and enable automatic deploys. Add a persistent volume mounted at `/data`; the container already uses `/data/bayline.sqlite` for the database. Railway provides the `PORT` value automatically, while the Dockerfile binds the server to `0.0.0.0`.
 
 For a Node host or the included Dockerfile:
 

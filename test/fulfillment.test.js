@@ -13,6 +13,12 @@ test('customer and mechanic conversations are isolated; repair fulfillment enfor
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   t.after(() => { server.close(); store.db.close(); });
   const base = `http://127.0.0.1:${server.address().port}/api/`;
+  const networkFetch = globalThis.fetch, externalRequests = [];
+  t.mock.method(globalThis, 'fetch', (url, options) => {
+    if (String(url).startsWith(base)) return networkFetch(url, options);
+    externalRequests.push(String(url));
+    return Promise.reject(new Error('External notifications are not supported'));
+  });
   function client() {
     let cookie = '';
     return async (path, data, expected = 200) => {
@@ -54,6 +60,7 @@ test('customer and mechanic conversations are isolated; repair fulfillment enfor
   await action(customer, 'message', { id: 'WO-1001', body: 'Can you check the tire pressure too?' });
   await action(tech, 'message', { id: 'WO-1001', body: 'Absolutely. I will include that in the inspection.' });
   await action(owner, 'message', { id: 'WO-1002', body: 'Private update for another repair' });
+  assert.deepEqual(externalRequests, [], 'repair messages stay in Bayline without external notifications');
   assert.equal((await customer('state')).messages.length, 2);
   assert.equal((await tech('state')).messages.length, 2);
   assert.equal((await otherCustomer('state')).messages.length, 1);

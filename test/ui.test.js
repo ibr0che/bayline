@@ -14,6 +14,7 @@ test('frontend initializes sign-in and renders every garage screen',async()=>{
  const user={id:'owner',name:'Garage Owner',email:'owner@example.com',role:'owner',active:1};
  const state={...seed(),user,users:[user,{id:'tech',name:'Technician',role:'technician',active:1}],appointments:[],messages:[],reads:[]};
  state.orders[0].technician='tech';
+ state.customers.find(c=>c.id===state.vehicles.find(v=>v.id===state.orders[0].vehicle).customer).phone='+1 (619) 555-0100';
  const calls=[];
  const context=vm.createContext({
   console,Intl,Date,URLSearchParams,setTimeout,clearTimeout,
@@ -45,6 +46,13 @@ test('frontend initializes sign-in and renders every garage screen',async()=>{
  assert.ok(calls.includes('/api/state'),'sign-in loads server state');
  assert.match(element('view').innerHTML,/Good to see you/);
  assert.match(element('nav').innerHTML,/onclick="go\(&quot;Messages&quot;\)"/);
+ vm.runInContext("go('Customers')",context);
+ assert.match(element('view').innerHTML, /href="tel:\+16195550100"/);
+ vm.runInContext("detail('WO-1001','overview')",context);
+ assert.match(element('modalBody').innerHTML, /Customer phone/);
+ assert.match(element('modalBody').innerHTML, /href="tel:\+16195550100"/);
+ assert.equal(vm.runInContext("customerPhone({phone:''})",context), 'No phone recorded');
+ assert.equal(vm.runInContext("customerPhone({phone:'<script>call</script>'})",context), '&lt;script&gt;call&lt;/script&gt;');
  for(const page of ['Work orders','Fulfillment','Messages','Customers','Vehicles','Parts & inventory','Reports','Scheduling','Team','Blog','Field guide']) {
   vm.runInContext(`go(${JSON.stringify(page)})`,context);
   assert.ok(element('view').innerHTML.length>100,`${page} renders`);
@@ -67,8 +75,11 @@ test('frontend initializes sign-in and renders every garage screen',async()=>{
  for(const tab of ['overview','estimate','conversation','history','summary']) {
   vm.runInContext(`detail('WO-1001','${tab}')`,context);
   assert.match(element('modalBody').innerHTML,/REPAIR WORKSPACE/);
+  if(tab==='overview') assert.match(element('modalBody').innerHTML,/href="tel:\+16195550100"/);
  }
  vm.runInContext("state.user.role='customer';go('Customers')",context);
  assert.doesNotMatch(element('nav').innerHTML,/>Customers<|>Team<|>Reports<|>Fulfillment</);
  assert.match(element('view').innerHTML,/Your repairs/);
+ vm.runInContext("detail('WO-1001','overview')",context);
+ assert.doesNotMatch(element('modalBody').innerHTML,/Customer phone/);
 });

@@ -236,7 +236,7 @@ function render() {
             "</small></td><td>" +
             esc(c.email) +
             "</td><td>" +
-            esc(c.phone) +
+            customerPhone(c) +
             "</td><td>" +
             state.vehicles.filter((v) => v.customer === c.id).length +
             "</td></tr>",
