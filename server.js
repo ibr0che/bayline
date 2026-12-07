@@ -20,6 +20,20 @@ export function makeServer(store=openStore(), options={}) {
  const attempts=new Map();
  const requireRole=(u,allowed)=>allowed.includes(u.role)||fail('Your role does not permit this action.',403);
  const record=(table,key)=>get(`SELECT * FROM ${table} WHERE id=?`,key)||fail('Record not found.',404);
+ const notifyCustomerBySms=(order,sender)=>{
+  if(process.env.SMS_ENABLED==='false'||sender.role==='customer')return;
+  const recipient=get(`SELECT c.phone,c.name,o.title FROM orders o JOIN vehicles v ON v.id=o.vehicle JOIN customers c ON c.id=v.customer WHERE o.id=?`,order.id);
+  if(!recipient?.phone)return;
+  const base=(process.env.BAYLINE_PUBLIC_URL||'http://localhost:3000').replace(/\/$/,'');
+  const body=`Bayline: New message about ${recipient.title}. Sign in to view it: ${base}`.slice(0,300);
+  const textbeeKey=process.env.TEXTBEE_API_KEY;
+  const request=textbeeKey
+   ? {url:'https://api.textbee.dev/api/v1/gateway/send-sms',headers:{'content-type':'application/json','x-api-key':textbeeKey},payload:{recipients:[recipient.phone],message:body},provider:'Textbee'}
+   : {url:'https://textbelt.com/text',headers:{'content-type':'application/json'},payload:{phone:recipient.phone,message:body,key:process.env.TEXTBELT_KEY||'textbelt'},provider:'Textbelt'};
+  fetch(request.url,{method:'POST',headers:request.headers,body:JSON.stringify(request.payload)})
+   .then(async response=>{const result=await response.json().catch(()=>({}));if(!response.ok||result.success===false)console.warn('SMS notification was not sent:',result.error||response.statusText);})
+   .catch(error=>console.warn('SMS notification was not sent:',error.message));
+ };
  const openOrder=key=>{const o=record('orders',key);if(['Completed','Cancelled'].includes(o.status))fail('Closed orders cannot be changed.');return o;};
  const manageOrder=(u,o)=>{
   if(u.role==='customer'||(u.role==='technician'&&o.technician!==u.id))fail('Only the assigned mechanic or service team can update this repair.',403);
@@ -128,6 +142,7 @@ export function makeServer(store=openStore(), options={}) {
    const body=str(d.body,2000);
    run('INSERT INTO messages(order_id,sender,body,at) VALUES(?,?,?,?)',o.id,u.id,body,new Date().toISOString());
    run('INSERT INTO thread_reads VALUES(?,?,?) ON CONFLICT(user_id,order_id) DO UPDATE SET last_read=excluded.last_read',u.id,o.id,get('SELECT MAX(id) AS id FROM messages WHERE order_id=?',o.id).id);
+   notifyCustomerBySms(o,u);
   } else if(action==='readThread') {
    const o=record('orders',d.id);accessThread(u,o);
    run('INSERT INTO thread_reads VALUES(?,?,?) ON CONFLICT(user_id,order_id) DO UPDATE SET last_read=excluded.last_read',u.id,o.id,get('SELECT COALESCE(MAX(id),0) AS id FROM messages WHERE order_id=?',o.id).id);
