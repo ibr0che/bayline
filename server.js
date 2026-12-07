@@ -191,8 +191,8 @@ export function makeServer(store=openStore(), options={}) {
    const url=new URL(req.url,'http://localhost');
    if(!url.pathname.startsWith('/api/')) {
     const path=url.pathname==='/'?'index.html':url.pathname.slice(1);
-    if(!['index.html','script.js','workflow.js','parts-flow.js','theme.js','styles.css','theme.css'].includes(path)&&!/^images\/image[234]?\.png$/.test(path))return send(404,{error:'Not found'});
-    const body=await readFile(new URL('./'+path,import.meta.url));res.writeHead(200,{'Content-Type':path.endsWith('.css')?'text/css':path.endsWith('.js')?'text/javascript':path.endsWith('.png')?'image/png':'text/html','X-Content-Type-Options':'nosniff'});return res.end(body);
+    if(!['index.html','script.js','workflow.js','parts-flow.js','theme.js','styles.css','theme.css','images/bayline-mark.svg','images/bayline-touch-icon.png'].includes(path)&&!/^images\/image[234]?\.png$/.test(path))return send(404,{error:'Not found'});
+    const body=await readFile(new URL('./'+path,import.meta.url));res.writeHead(200,{'Content-Type':path.endsWith('.css')?'text/css':path.endsWith('.js')?'text/javascript':path.endsWith('.svg')?'image/svg+xml':path.endsWith('.png')?'image/png':'text/html','X-Content-Type-Options':'nosniff'});return res.end(body);
    }
    if(!['GET','POST'].includes(req.method))return send(405,{error:'Method not allowed'});
    if(req.method==='POST' && req.headers.origin && req.headers.origin!==`${process.env.COOKIE_SECURE==='true'?'https':'http'}://${req.headers.host}`)fail('Cross-origin request rejected.',403);

@@ -5,19 +5,22 @@
     <base target="_top" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Bayline — Garage, organized.</title>
+    <link rel="icon" type="image/svg+xml" href="/images/bayline-mark.svg" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/images/bayline-touch-icon.png" />
+    <meta name="theme-color" content="#123f30" />
     <script src="theme.js"></script>
     <link rel="stylesheet" href="styles.css" />
     <link rel="stylesheet" href="theme.css" />
   </head>
   <body>
     <aside class="sidebar">
-      <a class="brand" href="/" aria-label="Bayline home"><span class="brand-mark">b.</span><span>Bayline<small>GARAGE MANAGEMENT</small></span></a>
+      <a class="brand" href="/" aria-label="Bayline home"><img class="brand-mark" src="/images/bayline-mark.svg" width="42" height="42" alt="" /><span>Bayline<small>GARAGE MANAGEMENT</small></span></a>
       <p class="nav-label">WORKSPACE</p>
       <nav id="nav" aria-label="Main navigation"></nav>
       <div class="sidebar-bottom"><span class="garage-dot"></span><div>North Park Garage<small>Your service, connected.</small></div></div>
     </aside>
     <header class="app-header">
-      <div class="header-location"><span class="mobile-brand">Bayline / </span><span id="pageLabel">Your workspace</span><small>Service with a little more clarity.</small></div>
+      <div class="header-location"><a class="mobile-brand" href="/" aria-label="Bayline home"><img src="/images/bayline-mark.svg" width="26" height="26" alt="" />Bayline</a><span id="pageLabel">Your workspace</span><small>Service with a little more clarity.</small></div>
       <div class="header-actions">
         <span id="connection">Loading…</span><span id="account"></span>
         <button id="blogShortcut" class="header-blog" onclick="go('Blog')">
@@ -30,7 +33,7 @@
       <div id="message" role="status"></div>
       <section id="view"><p>Loading your garage…</p></section>
       <div class="foot">
-        <b>Bayline</b> · Built for a better day in the garage.
+        <b class="footer-brand"><img src="/images/bayline-mark.svg" width="20" height="20" alt="" />Bayline</b> · Built for a better day in the garage.
         <span>Course project · Use fictional records only.</span>
       </div>
     </main>

@@ -31,7 +31,10 @@ label,h4 { color:var(--muted); }
 .sidebar { background:linear-gradient(180deg,var(--sidebar),var(--sidebar-deep)); border-color:#264c37; }
 .sidebar .brand { color:#f0f7ec; }
 .sidebar .brand small,.sidebar .nav-label { color:#a6c8b0; }
-.brand-mark { background:#31674a; color:#f4f9ed; box-shadow:inset 0 0 0 1px #60856666; }
+.brand-mark { background:transparent; border-radius:12px; }
+.footer-brand { display:inline-flex; align-items:center; gap:6px; }
+.footer-brand img,.mobile-brand img { flex-shrink:0; }
+.mobile-brand { text-decoration:none; align-items:center; gap:7px; margin-right:12px; font-weight:700; }
 #nav button { color:#c4daca; }
 #nav button:hover { background:#ffffff0d; color:#fff; }
 #nav button.on { background:#2a5d43; color:#f4fff5; box-shadow:inset 3px 0 #9dcf9f; }
@@ -133,7 +136,7 @@ dialog { background:var(--surface); color:var(--ink); box-shadow:0 25px 110px #0
 .theme-toggle:hover { background:var(--soft); color:var(--link); }
 .theme-toggle .icon { width:17px; height:17px; }
 dialog .call-error { border:1px solid var(--danger-ink); }
-@media(max-width:680px) { .theme-toggle { bottom:14px; right:14px; padding:10px 13px; font-size:11px; } }
+@media(max-width:680px) { .theme-toggle { bottom:14px; right:14px; padding:10px 13px; font-size:11px; } .mobile-brand { display:inline-flex; vertical-align:middle; } }
 @media print {
   :root[data-theme] { --surface:#fff; --raised:#fff; --soft:#eee; --ink:#172b20; --muted:#46534a; --line:#ccc; --link:#244732; }
   .theme-toggle,.repair-toolbar { display:none!important; }
