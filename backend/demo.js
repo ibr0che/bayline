@@ -2,7 +2,7 @@ import { openStore, dataPath } from '../database/store.js';
 import { makeServer } from './server.js';
 import { seedDemo, DEMO_OWNER, DEMO_CUSTOMER } from '../database/seeds/demo-data.js';
 
-// Explicit local test runner. The production server never enables fixed-role access.
+// Explicit local test runner. The production server will never enable fixed-role access.
 const store = openStore(dataPath('demo.sqlite'));
 seedDemo(store);
 const previews = [
