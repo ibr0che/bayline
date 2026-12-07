@@ -63,6 +63,8 @@ async function request(path, data) {
 }
 async function call(action, data, done) {
  if(busy)return;busy=true;
+ // Clear the previous banner so an old success message never sits next to a new result.
+ $('message').textContent='';$('message').className='';
  try { state=await request(action==='read'?'state':'action',action==='read'?undefined:{action,data:data||{}}); reportData=null; render();if(done)done(); }
  catch(e) {
   notify(e.message,true);
@@ -218,7 +220,7 @@ function render() {
     .join("");
   $("blogShortcut").classList.toggle("on", page === "Blog");
   let h =
-    '<p class="sub">NORTH PARK GARAGE / DEMO WORKSPACE</p><h1>' +
+    '<p class="sub">NORTH PARK GARAGE / ' + (state.demo ? 'DEMO WORKSPACE' : 'WORKSPACE') + '</p><h1>' +
     esc(page) +
     "</h1>";
   if (page === "Customers") {
@@ -601,7 +603,16 @@ function userForm() {
  show(`<p class="eyebrow">PEOPLE / ACCESS</p><h2>Add a workspace account</h2><p class="sub">Give staff their own access, or connect a customer to their personal service portal.</p><form onsubmit="saveUser(event)">${field('Full name','name')}${field('Email','email','email')}${select('Account role','role','<option value="advisor">Service advisor</option><option value="technician">Mechanic</option><option value="customer">Customer portal</option><option value="owner">Owner</option>')}<label>Customer record (required for customer portal)<select name="customer_id"><option value="">Not a customer account</option>${opts(state.customers,c=>c.name+' · '+c.email)}</select></label>${field('Initial password (12–128 characters)','password','password','','minlength="12" maxlength="128" autocomplete="new-password"')}<div class="actions"><button type="button" class="alt" onclick="closeModal()">Cancel</button><button>Create account</button></div></form>`);
 }
 function saveUser(e){e.preventDefault();call('user',{record:Object.fromEntries(new FormData(e.target))},()=>{closeModal();notify('Workspace account created.');});}
+function customerScheduleView() {
+ const now=new Date().toISOString();
+ const time=s=>new Date(s).toLocaleString([],{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+ const rows=list=>list.map(a=>`<tr><td>${esc(time(a.start))}</td><td><b>${esc(a.title)}</b><small>${esc(vehicle(a.vehicle).name)}</small></td><td>${esc(state.users.find(u=>u.id===a.technician)?.name||'Service team')}</td><td>${tag(a.status)}</td></tr>`);
+ const upcoming=state.appointments.filter(a=>a.end>=now&&!['Completed','Cancelled'].includes(a.status));
+ const past=state.appointments.filter(a=>!upcoming.includes(a)).reverse();
+ return `<p class="sub">Your booked service visits. Times shown in ${esc(Intl.DateTimeFormat().resolvedOptions().timeZone)}. To book or change a visit, message your service team.</p><h2>Upcoming</h2>`+table(['When','Service / vehicle','Mechanic','Status'],rows(upcoming))+(past.length?'<h2>Past visits</h2>'+table(['When','Service / vehicle','Mechanic','Status'],rows(past)):'');
+}
 function scheduleView() {
+ if(state.user.role==='customer')return customerScheduleView();
  const techs=state.users.filter(u=>u.role==='technician'&&u.active);
  const list=state.appointments.filter(a=>localDate(new Date(a.start))===scheduleDate&&(!scheduleTech||a.technician===scheduleTech));
  const canManage=staffManager();

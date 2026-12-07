@@ -1,4 +1,5 @@
 .git
+database/data
 data
 node_modules
 .env

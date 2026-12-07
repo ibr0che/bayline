@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { hash } from './store.js';
+import { hash } from '../store.js';
 
 export const DEMO_OWNER = 'DEMO-OWNER';
 export const DEMO_CUSTOMER = 'DEMO-CUSTOMER';

@@ -2,6 +2,26 @@
 
 Bayline is a database-driven garage management application for the CS-514 final project. It extends the original HTML/CSS/JavaScript prototype with a Node.js API and a shared, persistent SQLite database. It has no third-party runtime dependencies.
 
+## Project structure
+
+```text
+backend/            Node.js HTTP server
+  server.js         REST API (/api/*), auth & sessions, permissions, SMS alerts, serves frontend/
+  demo.js           Side-by-side owner/customer demo runner (npm run demo)
+database/           Everything SQLite
+  schema.sql        Tables, constraints, triggers and views (DDL)
+  store.js          Opens the database, runs migrations, seeds, query helpers, password hashing
+  seeds/seed.js     Fictional sample garage records loaded into a new database
+  seeds/demo-data.js  Demo accounts and fixtures used by npm run demo and tests
+  data/             Local .sqlite files (git-ignored, created automatically)
+frontend/           Browser app (plain HTML/CSS/JS, no build step)
+  index.html        App shell
+  js/               theme.js, workflow.js, parts-flow.js, script.js (views and API calls)
+  css/              styles.css, theme.css (light and dark themes)
+  images/           Logo, icons and blog images
+test/               node --test integration and UI checks
+```
+
 ## Run locally
 
 1. Install Node.js 24 or newer.
@@ -11,7 +31,7 @@ Bayline is a database-driven garage management application for the CS-514 final 
 5. In **Team**, add a mechanic and a service advisor with separate emails and passwords.
 6. To demonstrate the customer experience, create a **Customer portal** account linked to an existing customer record. Open a different browser or private window and sign in with that account.
 
-The database is created automatically at `data/bayline.sqlite` with fictional sample customers, vehicles, inventory, and work orders. Accounts start empty; no shared default password is shipped. Existing localStorage records from the earlier prototype are not imported. This app is a single garage shared by its staff, rather than a separate garage for each account.
+The database is created automatically at `database/data/bayline.sqlite` with fictional sample customers, vehicles, inventory, and work orders. Accounts start empty; no shared default password is shipped. Existing localStorage records from the earlier prototype are not imported. This app is a single garage shared by its staff, rather than a separate garage for each account.
 
 Run `npm test` (`npm.cmd test` on PowerShell) for integration checks. Tests use isolated in-memory and temporary databases and do not change your garage. Upgrades preserve the existing SQLite records and accounts automatically.
 
@@ -24,7 +44,7 @@ Run **`npm run demo`** (`npm.cmd run demo` in PowerShell), then open both:
 | Garage owner | http://localhost:3001 | Jordan Morgan |
 | Customer | http://localhost:3002 | Alex Taylor |
 
-No sign-in is needed for these two explicit local previews. They use fixed roles on separate ports, so opening both in the same browser does not replace either account. Both share **`data/demo.sqlite`** and leave the regular garage database unchanged. Demo mechanics are **Mike Johnson, Sarah Davis, David Miller, and Chris Wilson**. The fixture includes eight stocked parts, assigned work orders at different stages, an appointment, and a sample repair conversation. Demo data is created only on the first run and persists between restarts.
+No sign-in is needed for these two explicit local previews. They use fixed roles on separate ports, so opening both in the same browser does not replace either account. Both share **`database/data/demo.sqlite`** and leave the regular garage database unchanged. Demo mechanics are **Mike Johnson, Sarah Davis, David Miller, and Chris Wilson**. The fixture includes eight stocked parts, assigned work orders at different stages, an appointment, and a sample repair conversation. Demo data is created only on the first run and persists between restarts.
 
 Try opening **WO-1001 → Estimate & parts** as the owner, changing reserved quantities or adding several parts, then clicking **Save parts changes**. Open the same repair as the customer, click **Refresh repair**, and approve its updated estimate. Refresh the owner repair to see the approval and start the repair. Customers can also message Mike through the repair conversation. New work orders can be created with a mechanic and an initial parts basket in one save.
 
@@ -82,7 +102,7 @@ Account management prevents disabling a mechanic while they have open repairs or
 
 ## Database design and course concepts
 
-The runnable DDL is in [database/schema.sql](database/schema.sql). Database initialization is in [store.js](store.js); SQL queries and API transactions are in [server.js](server.js).
+The runnable DDL is in [database/schema.sql](database/schema.sql). Database initialization and migrations are in [database/store.js](database/store.js), with sample data in [database/seeds/](database/seeds/); SQL queries and API transactions are in [backend/server.js](backend/server.js).
 
 ```mermaid
 erDiagram

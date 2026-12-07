@@ -125,11 +125,14 @@ function applyIntakeTemplate(value) {
   updateIntakeSummary();
 }
 function addSuggestedParts() {
-  const kits = { 0: [{ part: 'P-001', quantity: 1 }, { part: 'P-005', quantity: 5 }], 1: [{ part: 'P-002', quantity: 1 }, { part: 'P-003', quantity: 1 }] };
+  const kits = {
+    0: [{ part: 'P-001', name: 'Engine oil filter', quantity: 1 }, { part: 'P-005', name: 'Engine oil (5 quarts)', quantity: 5 }],
+    1: [{ part: 'P-002', name: 'Front brake pads', quantity: 1 }, { part: 'P-003', name: 'DOT 4 brake fluid', quantity: 1 }],
+  };
   const missing = [];
   for (const l of kits[selectedIntakeTemplate] || []) {
     const part = state.parts.find(p => p.id === l.part);
-    if (!part || part.stock < l.quantity) { missing.push(part?.name || l.part); continue; }
+    if (!part || part.stock < l.quantity) { missing.push(part?.name || l.name); continue; }
     partsDraft('intake').additions[l.part] = Math.max(partsDraft('intake').additions[l.part] || 0, l.quantity);
   }
   $('partResults').innerHTML = catalogResults('intake'); updateIntakeSummary();

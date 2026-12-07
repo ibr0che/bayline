@@ -1,8 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { openStore } from '../store.js';
-import { makeServer } from '../server.js';
-import { seedDemo, DEMO_OWNER, DEMO_CUSTOMER, demoMechanics } from '../demo-data.js';
+// Never send real SMS notifications from tests.
+process.env.SMS_ENABLED = 'false';
+import { openStore } from '../database/store.js';
+import { makeServer } from '../backend/server.js';
+import { seedDemo, DEMO_OWNER, DEMO_CUSTOMER, demoMechanics } from '../database/seeds/demo-data.js';
 
 test('two local previews retain separate roles and share transactional parts and estimate changes', async t => {
   const store = openStore(':memory:'); seedDemo(store); seedDemo(store);
