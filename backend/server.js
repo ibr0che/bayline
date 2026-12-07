@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { randomBytes, createHash } from 'node:crypto';
-import { openStore, id, hash, verify } from './store.js';
+import { openStore, id, hash, verify } from '../database/store.js';
 
 const fail=(message,status=400)=>{throw Object.assign(new Error(message),{status});};
 const str=(v,max=120)=>typeof v==='string' && v.trim() && v.trim().length<=max ? v.trim() : fail('Complete required fields within the allowed length.');
@@ -14,6 +14,13 @@ const password=v=>typeof v==='string' && v.length>=12 && v.length<=128?v:fail('U
 const roles=['owner','advisor','technician','customer'];
 const statuses=['Queued','In progress','Ready for pickup','Completed','Cancelled'];
 const digest=t=>createHash('sha256').update(t).digest('hex');
+const originHost=o=>{try{return new URL(o).host;}catch{return null;}};
+// The browser app lives in ../frontend; only these files are served from it.
+const FRONTEND_DIR=new URL('../frontend/',import.meta.url);
+const FRONTEND_FILES=new Set(['index.html',
+ 'js/theme.js','js/workflow.js','js/parts-flow.js','js/script.js',
+ 'css/styles.css','css/theme.css',
+ 'images/bayline-mark.svg','images/bayline-touch-icon.png','images/image.png','images/image2.png','images/image3.png','images/image4.png']);
 
 export function makeServer(store=openStore(), options={}) {
  const {all,get,run,tx,audit,snapshot,event,ensureTasks}=store;
@@ -110,7 +117,7 @@ export function makeServer(store=openStore(), options={}) {
    const labor=num(r.labor);
    run('UPDATE orders SET technician=?,priority=?,due=?,labor=?,notes=?,handoff=? WHERE id=?',r.technician||null,r.priority,date(r.due),labor,String(r.notes||'').slice(0,1500),String(r.handoff||'').slice(0,1500),o.id);
    if(labor!==o.labor)invalidateApproval(o);
-   event(o.id,u.id,`Service details updated.${r.technician!==o.technician?' Assigned mechanic updated.':''}${labor!==o.labor?' Revised estimate requires approval.':''}`);
+   event(o.id,u.id,`Service details updated.${(r.technician||null)!==o.technician?' Assigned mechanic updated.':''}${labor!==o.labor?' Revised estimate requires approval.':''}`);
   } else if(action==='task') {
    const task=record('order_tasks',d.id),o=openOrder(task.order_id);manageOrder(u,o);
    run('UPDATE order_tasks SET done=1-done,updated_by=? WHERE id=?',u.id,task.id);
@@ -146,9 +153,9 @@ export function makeServer(store=openStore(), options={}) {
    run('UPDATE appointments SET status=? WHERE id=?',d.status,d.id);
   } else if(action==='user') {
    requireRole(u,['owner']);const r=d.record||{};if(!roles.includes(r.role))fail('Invalid role.');
-   const key=id();if(r.role==='customer')record('customers',str(r.customer_id));
+   const key=id(),customerId=r.role==='customer'?record('customers',str(r.customer_id)).id:null;
    run('INSERT INTO users(id,name,email,password,role) VALUES(?,?,?,?,?)',key,str(r.name),email(r.email),hash(password(r.password)),r.role);
-   if(r.role==='customer')run('INSERT INTO customer_accounts VALUES(?,?)',key,r.customer_id);
+   if(r.role==='customer')run('INSERT INTO customer_accounts VALUES(?,?)',key,customerId);
   } else if(action==='userStatus') {
    requireRole(u,['owner']);const target=record('users',d.id);if(target.id===u.id)fail('You cannot deactivate yourself.');
    if(target.role==='technician' && target.active && get("SELECT id FROM appointments WHERE technician=? AND status IN ('Scheduled','Checked in')",target.id))fail('Reassign or cancel active appointments first.');
@@ -176,11 +183,13 @@ export function makeServer(store=openStore(), options={}) {
    const url=new URL(req.url,'http://localhost');
    if(!url.pathname.startsWith('/api/')) {
     const path=url.pathname==='/'?'index.html':url.pathname.slice(1);
-    if(!['index.html','script.js','workflow.js','parts-flow.js','theme.js','styles.css','theme.css','images/bayline-mark.svg','images/bayline-touch-icon.png'].includes(path)&&!/^images\/image[234]?\.png$/.test(path))return send(404,{error:'Not found'});
-    const body=await readFile(new URL('./'+path,import.meta.url));res.writeHead(200,{'Content-Type':path.endsWith('.css')?'text/css':path.endsWith('.js')?'text/javascript':path.endsWith('.svg')?'image/svg+xml':path.endsWith('.png')?'image/png':'text/html','X-Content-Type-Options':'nosniff'});return res.end(body);
+    if(!FRONTEND_FILES.has(path))return send(404,{error:'Not found'});
+    const body=await readFile(new URL(path,FRONTEND_DIR));res.writeHead(200,{'Content-Type':path.endsWith('.css')?'text/css':path.endsWith('.js')?'text/javascript':path.endsWith('.svg')?'image/svg+xml':path.endsWith('.png')?'image/png':'text/html','X-Content-Type-Options':'nosniff'});return res.end(body);
    }
    if(!['GET','POST'].includes(req.method))return send(405,{error:'Method not allowed'});
-   if(req.method==='POST' && req.headers.origin && req.headers.origin!==`${process.env.COOKIE_SECURE==='true'?'https':'http'}://${req.headers.host}`)fail('Cross-origin request rejected.',403);
+   const secure=process.env.COOKIE_SECURE==='true'||req.headers['x-forwarded-proto']==='https';
+   // Compare hosts only: behind an HTTPS proxy the browser origin is https while this server sees plain http.
+   if(req.method==='POST' && req.headers.origin && originHost(req.headers.origin)!==req.headers.host)fail('Cross-origin request rejected.',403);
    let d={};if(req.method==='POST') {
     if(!req.headers['content-type']?.startsWith('application/json'))fail('Use JSON requests.',415);
     let body='';for await(const chunk of req){body+=chunk;if(body.length>32768)fail('Request too large.',413);}try{d=JSON.parse(body);}catch{fail('Invalid JSON.');}
@@ -189,10 +198,11 @@ export function makeServer(store=openStore(), options={}) {
    const cookie=(req.headers.cookie||'').split('; ').find(x=>x.startsWith('bayline='))?.slice(8);
    const user=options.demoUserId?get('SELECT id,name,email,role,active FROM users WHERE id=? AND active=1',options.demoUserId):cookie?get('SELECT u.id,u.name,u.email,u.role,u.active FROM users u JOIN sessions s ON s.user_id=u.id WHERE s.token=? AND s.expires>? AND u.active=1',digest(cookie),Date.now()):null;
    const view=()=>({...snapshot(user),...(options.demoUserId?{demo:{role:user.role,otherUrl:options.demoOtherUrl}}:{})});
-   const sessionHeaders=token=>({'Set-Cookie':`bayline=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${token?28800:0}${process.env.COOKIE_SECURE==='true'?'; Secure':''}`});
+   const sessionHeaders=token=>({'Set-Cookie':`bayline=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${token?28800:0}${secure?'; Secure':''}`});
    if(url.pathname==='/api/auth'&&req.method==='GET')return send(200,{user:user||null,needsSetup:!get('SELECT id FROM users LIMIT 1')});
    if(options.demoUserId&&['/api/login','/api/setup','/api/logout'].includes(url.pathname))fail('This local preview is signed in with a fixed demo account.',403);
    if(['/api/setup','/api/login'].includes(url.pathname)&&req.method==='POST') {
+    for(const [key,entry] of attempts)if(entry.until<Date.now())attempts.delete(key); // forget expired lockouts
     const address=req.socket.remoteAddress;const a=attempts.get(address)||{count:0,until:Date.now()+900000};if(a.until<Date.now()){a.count=0;a.until=Date.now()+900000;}a.count++;attempts.set(address,a);if(a.count>15)fail('Too many attempts. Try again in 15 minutes.',429);
     let u;
     if(url.pathname==='/api/setup') {

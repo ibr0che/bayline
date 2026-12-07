@@ -1,11 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+// Never send real SMS notifications from tests.
+process.env.SMS_ENABLED = 'false';
 import { mkdtempSync, rmSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { openStore } from '../store.js';
-import { makeServer } from '../server.js';
+import { openStore } from '../database/store.js';
+import { makeServer } from '../backend/server.js';
 
 test('customer and mechanic conversations are isolated; repair fulfillment enforces approval and quality checks', async t => {
   const store = openStore(':memory:');

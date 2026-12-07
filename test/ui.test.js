@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
-import seed from '../seed.js';
+import seed from '../database/seeds/seed.js';
 
 test('frontend initializes sign-in and renders every garage screen',async()=>{
  const elements=new Map();
@@ -37,9 +37,9 @@ test('frontend initializes sign-in and renders every garage screen',async()=>{
    return {ok:true,status:200,json:async()=>data};
   }
  });
- vm.runInContext(readFileSync(new URL('../workflow.js',import.meta.url),'utf8'),context);
- vm.runInContext(readFileSync(new URL('../parts-flow.js',import.meta.url),'utf8'),context);
- await vm.runInContext(readFileSync(new URL('../script.js',import.meta.url),'utf8'),context);
+ vm.runInContext(readFileSync(new URL('../frontend/js/workflow.js',import.meta.url),'utf8'),context);
+ vm.runInContext(readFileSync(new URL('../frontend/js/parts-flow.js',import.meta.url),'utf8'),context);
+ await vm.runInContext(readFileSync(new URL('../frontend/js/script.js',import.meta.url),'utf8'),context);
  assert.match(element('view').innerHTML,/Create owner account/);
  context.event={preventDefault(){},target:{data:{name:'Garage Owner',email:'owner@example.com',password:'owner-password'}}};
  await vm.runInContext('signIn(event)',context);

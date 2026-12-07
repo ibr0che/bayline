@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 
-const source = readFileSync(new URL('../theme.js', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../frontend/js/theme.js', import.meta.url), 'utf8');
 function themeHarness({ saved = null, systemDark = false, storageBlocked = false } = {}) {
   const root = { dataset: {}, style: {} }, events = {}, attrs = {};
   const button = { setAttribute(key, value) { attrs[key] = value; }, innerHTML: '' };

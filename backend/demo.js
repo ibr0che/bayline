@@ -1,9 +1,9 @@
-import { openStore } from './store.js';
+import { openStore, dataPath } from '../database/store.js';
 import { makeServer } from './server.js';
-import { seedDemo, DEMO_OWNER, DEMO_CUSTOMER } from './demo-data.js';
+import { seedDemo, DEMO_OWNER, DEMO_CUSTOMER } from '../database/seeds/demo-data.js';
 
 // Explicit local test runner. The production server never enables fixed-role access.
-const store = openStore('data/demo.sqlite');
+const store = openStore(dataPath('demo.sqlite'));
 seedDemo(store);
 const previews = [
   { port: 3001, id: DEMO_OWNER, label: 'Garage owner', other: 'http://localhost:3002' },
@@ -15,7 +15,7 @@ const servers = previews.map(p => {
   server.listen(p.port, '127.0.0.1', () => console.log(`${p.label}: http://localhost:${p.port} (already signed in)`));
   return server;
 });
-console.log('Both previews share data/demo.sqlite. Use Refresh to see changes from the other view.');
+console.log('Both previews share database/data/demo.sqlite. Use Refresh to see changes from the other view.');
 function stop() { for (const server of servers) server.close(); store.db.close(); }
 process.on('SIGINT', stop);
 process.on('SIGTERM', stop);

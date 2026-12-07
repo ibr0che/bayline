@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { openStore } from '../store.js';
-import { makeServer } from '../server.js';
+// Never send real SMS notifications from tests.
+process.env.SMS_ENABLED = 'false';
+import { openStore } from '../database/store.js';
+import { makeServer } from '../backend/server.js';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -79,4 +81,17 @@ test('database survives close and reopen without duplicating seed data',()=>{
   assert.equal(store.get('SELECT stock FROM parts WHERE id=?','P-001').stock,7);
   assert.equal(store.get('SELECT COUNT(*) AS count FROM orders').count,5);
  } finally {store?.db.close();rmSync(dir,{recursive:true,force:true});}
+});
+
+test('sign-in works behind an HTTPS proxy and cross-site posts are still rejected',async t=>{
+ const store=openStore(':memory:');const server=makeServer(store);await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ t.after(()=>{server.close();store.db.close();});
+ const host=`127.0.0.1:${server.address().port}`;
+ const post=(path,headers)=>fetch(`http://${host}/api/${path}`,{method:'POST',headers:{'Content-Type':'application/json',...headers},body:JSON.stringify({name:'Owner',email:'owner@example.com',password:'owner-password-123'})});
+ // A proxy such as Railway terminates HTTPS, so the browser origin is https while the server sees http.
+ const proxied=await post('setup',{Origin:`https://${host}`,'X-Forwarded-Proto':'https'});
+ assert.equal(proxied.status,200);
+ assert.match(proxied.headers.get('set-cookie'),/; Secure/);
+ assert.equal((await post('login',{Origin:'https://attacker.example'})).status,403);
+ assert.equal((await post('login',{Origin:'null'})).status,403);
 });

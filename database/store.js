@@ -1,8 +1,12 @@
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { randomUUID, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
-import seed from './seed.js';
+import seed from './seeds/seed.js';
+
+// Local SQLite files live in database/data (git-ignored). Set DB_PATH to use another location.
+export const dataPath = name => fileURLToPath(new URL('./data/' + name, import.meta.url));
 
 export const id = () => randomUUID();
 export function hash(password) {
@@ -13,7 +17,7 @@ export function verify(password, stored) {
  const [salt, key] = stored.split(':');
  return timingSafeEqual(scryptSync(password, salt, 64), Buffer.from(key, 'hex'));
 }
-export function openStore(path = process.env.DB_PATH || 'data/bayline.sqlite') {
+export function openStore(path = process.env.DB_PATH || dataPath('bayline.sqlite')) {
  if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
  const db = new DatabaseSync(path);
  // Upgrade the original three-role database without dropping its accounts or references.
@@ -25,7 +29,7 @@ export function openStore(path = process.env.DB_PATH || 'data/bayline.sqlite') {
    INSERT INTO users_v3 SELECT * FROM users; DROP TABLE users; ALTER TABLE users_v3 RENAME TO users;
    COMMIT; PRAGMA legacy_alter_table=OFF; PRAGMA foreign_keys=ON;`);
  }
- db.exec(readFileSync(new URL('./database/schema.sql', import.meta.url), 'utf8'));
+ db.exec(readFileSync(new URL('./schema.sql', import.meta.url), 'utf8'));
  const all = (sql, ...args) => db.prepare(sql).all(...args);
  const get = (sql, ...args) => db.prepare(sql).get(...args);
  const run = (sql, ...args) => db.prepare(sql).run(...args);
